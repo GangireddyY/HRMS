@@ -240,8 +240,6 @@ async function removeSuccessor(p: SuccessionPlanView, id: string, name: string) 
       </template>
     </AppModal>
 
-    </AppModal>
-
     <AppModal :open="!!notesFor" :title="notesFor ? `Development notes · ${notesFor.name}` : ''" size="sm" @close="notesFor = null">
       <AppTextarea v-model="notesText" label="What they need to be ready" :rows="4" :maxlength="2000" />
       <template #footer>
