@@ -1,7 +1,7 @@
-import type { AnnouncementCategory, AnnouncementStatus, RecognitionBadge, RsvpResponse, SuggestionCategory, SuggestionStatus, SurveyStatus } from '@contracts';
+import type { AnnouncementCategory, AnnouncementStatus, RecognitionBadge, RsvpResponse, SuggestionCategory, SuggestionStatus, SurveyStatus, WishKind } from '@contracts';
 import { http, type ListQuery } from '@/core/http/http-client';
 import type { Colleague } from '@/modules/performance/types';
-import type { Announcement, AnnouncementInput, Recognition, RecognitionStats, SuggestionItem, SurveyDetail, SurveyInput, SurveyResults, SurveySummary, Tracking } from '../types';
+import type { Announcement, AnnouncementInput, Recognition, RecognitionStats, SuggestionItem, SurveyDetail, SurveyInput, SurveyResults, SurveySummary, Tracking, WishOccasions, WishItem } from '../types';
 
 export const engagementApi = {
   announcements: (q: ListQuery & { manage?: boolean; status?: AnnouncementStatus; category?: AnnouncementCategory }) => http.page<Announcement>('/engagement/announcements', q),
@@ -34,4 +34,32 @@ export const engagementApi = {
   suggestions: (q: ListQuery & { view?: 'mine' | 'all'; status?: SuggestionStatus }) => http.page<SuggestionItem>('/engagement/suggestions', q),
   suggest: (body: { title: string; body: string; category: SuggestionCategory; anonymous: boolean }) => http.post<SuggestionItem>('/engagement/suggestions', body),
   reviewSuggestion: (id: string, status: SuggestionStatus, response: string | null) => http.patch<SuggestionItem>(`/engagement/suggestions/${id}`, { status, response }),
+
+  wishOccasions: () => http.get<WishOccasions>('/engagement/wishes/occasions'),
+  wishes: (q: ListQuery) => http.page<WishItem>('/engagement/wishes', q),
+  myWishes: () => http.get<{ today: string; wishes: WishItem[] }>('/engagement/wishes/mine'),
+  sendWish: (
+    body: {
+      kind: WishKind;
+      employeeId?: string;
+      festivalKey?: string;
+      message?: string;
+      emoji?: string;
+      imageSource?: 'NONE' | 'PROFILE' | 'UPLOAD';
+    },
+    file?: File | null,
+  ) => {
+    const fields = {
+      kind: body.kind,
+      employeeId: body.employeeId,
+      festivalKey: body.festivalKey,
+      message: body.message,
+      emoji: body.emoji,
+      imageSource: body.imageSource ?? (file ? 'UPLOAD' : 'NONE'),
+    };
+    if (file) {
+      return http.upload<WishItem>('/engagement/wishes', file, { field: 'file', fileName: file.name, fields });
+    }
+    return http.post<WishItem>('/engagement/wishes', fields);
+  },
 };

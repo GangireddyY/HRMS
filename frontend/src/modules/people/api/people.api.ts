@@ -51,7 +51,20 @@ export interface EmployeeListQuery extends ListQuery {
 }
 
 export type SelfProfileInput = Partial<
-  Pick<EmployeeInput, 'personalEmail' | 'phone' | 'address' | 'permanentAddress' | 'emergencyContactName' | 'emergencyContactPhone' | 'maritalStatus' | 'bloodGroup'>
+  Pick<
+    EmployeeInput,
+    | 'dateOfBirth'
+    | 'gender'
+    | 'nationality'
+    | 'personalEmail'
+    | 'phone'
+    | 'address'
+    | 'permanentAddress'
+    | 'emergencyContactName'
+    | 'emergencyContactPhone'
+    | 'maritalStatus'
+    | 'bloodGroup'
+  >
 >;
 
 export interface DocumentInput {

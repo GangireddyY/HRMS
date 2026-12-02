@@ -7,7 +7,13 @@ import type {
   SuggestionStatus,
   SurveyQuestionType,
   SurveyStatus,
+  WishImageAlign,
+  WishImageFit,
+  WishImageSize,
+  WishKind,
 } from '@contracts';
+
+export type { WishImageAlign, WishImageFit, WishImageSize };
 
 export interface PersonRef {
   id: string;
@@ -144,4 +150,40 @@ export interface SuggestionItem {
   respondedBy: string | null;
   respondedAt: string | null;
   createdAt: string;
+}
+
+export interface WishPerson extends PersonRef {
+  department: string | null;
+  designation?: string | null;
+  avatarUrl?: string | null;
+}
+
+export type WishImageSource = 'NONE' | 'PROFILE' | 'UPLOAD';
+
+export interface WishItem {
+  id: string;
+  kind: WishKind;
+  festivalKey: string | null;
+  festivalLabel: string | null;
+  emoji: string;
+  title: string;
+  message: string;
+  occasionDate: string;
+  imageSource: WishImageSource;
+  imageUrl: string | null;
+  imageFit: WishImageFit;
+  imageAlign: WishImageAlign;
+  imageSize: WishImageSize;
+  /** 100–250 percent zoom inside the frame. */
+  imageZoom: number;
+  createdAt: string;
+  employee: WishPerson | null;
+}
+
+export interface WishOccasions {
+  today: string;
+  birthdays: { kind: 'BIRTHDAY'; date: string; employee: WishPerson; years: number; label: string; sent: boolean; templates: string[] }[];
+  anniversaries: { kind: 'WORK_ANNIVERSARY'; date: string; employee: WishPerson; years: number; label: string; sent: boolean; templates: string[] }[];
+  festivals: { kind: 'FESTIVAL'; date: string; festivalKey: string; label: string; emoji: string; blurb: string; templates: string[]; sent: boolean }[];
+  catalog: { key: string; label: string; emoji: string; blurb: string; templates: string[] }[];
 }

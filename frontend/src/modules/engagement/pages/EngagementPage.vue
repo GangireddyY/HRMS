@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { CalendarDays, ClipboardList, Lightbulb, Megaphone, PartyPopper, Trash2 } from '@lucide/vue';
 import type { RsvpResponse } from '@contracts';
 import { engagementApi } from '@/modules/engagement/api/engagement.api';
@@ -7,6 +8,7 @@ import { employeesApi } from '@/modules/people/api/people.api';
 import AnnouncementCard from '@/modules/engagement/components/AnnouncementCard.vue';
 import BadgeIcon from '@/modules/engagement/components/BadgeIcon.vue';
 import RecognizeModal from '@/modules/engagement/components/RecognizeModal.vue';
+import WishCard from '@/modules/engagement/components/WishCard.vue';
 import type { Announcement } from '@/modules/engagement/types';
 import { BADGE_LABELS, RSVP_LABELS, eventWhen } from '@/modules/engagement/utils/engagement-format';
 import { AppAvatar, AppButton, AppCard, AppEmptyState, AppErrorState, AppInsights, AppPagination, AppPageHeader, AppSkeleton, AppSplit, AppTabs, type Insight } from '@/shared/components';
@@ -16,18 +18,32 @@ import { useAuthStore } from '@/core/auth/auth.store';
 import { useFeedbackStore } from '@/shared/stores/feedback.store';
 import { formatDateTime, timeAgo } from '@/shared/utils/format';
 
-/** Company hub: announcements and events, the recognition wall, and surveys waiting for an answer. */
+/** Company hub: announcements and events, recognition, celebration wishes, and surveys. */
 const auth = useAuthStore();
 const feedback = useFeedbackStore();
+const route = useRoute();
+const router = useRouter();
 const me = useAsync(() => employeesApi.me());
-const tab = ref('feed');
+const tab = ref((route.query.tab as string) === 'wishes' ? 'wishes' : 'feed');
 const surveys = useAsync(() => engagementApi.surveys({ pageSize: 50 }));
 const pendingSurveys = computed(() => (surveys.data.value?.items ?? []).filter((s) => !s.responded));
 const tabs = computed(() => [
   { key: 'feed', label: 'Announcements' },
+  { key: 'wishes', label: 'Wishes' },
   { key: 'wall', label: 'Recognition' },
   { key: 'surveys', label: pendingSurveys.value.length ? `Surveys (${pendingSurveys.value.length})` : 'Surveys' },
 ]);
+const wishes = useTable((q) => engagementApi.wishes(q), { pageSize: 12, immediate: false, url: 'wishes' });
+const wall = useTable((q) => engagementApi.recognitions(q), { pageSize: 10, immediate: false, url: 'wall' });
+const stats = useAsync(() => engagementApi.recognitionStats());
+onMounted(() => {
+  if (tab.value === 'wishes') void wishes.load();
+});
+watch(tab, (t) => {
+  if (t === 'wishes' && !wishes.rows.value.length) void wishes.load();
+  if (t === 'wall' && !wall.rows.value.length) void wall.load();
+  void router.replace({ query: t === 'feed' ? {} : { tab: t } });
+});
 
 const feed = useTable((q) => engagementApi.announcements(q), { pageSize: 10 });
 const busy = ref<string | null>(null);
@@ -45,12 +61,6 @@ async function respond(a: Announcement, fn: () => Promise<Announcement>, success
 }
 const ack = (a: Announcement) => respond(a, () => engagementApi.acknowledge(a.id), 'Thanks for confirming');
 const rsvp = (a: Announcement, r: RsvpResponse) => respond(a, () => engagementApi.rsvp(a.id, r), 'RSVP saved');
-
-const wall = useTable((q) => engagementApi.recognitions(q), { pageSize: 10, immediate: false, url: 'wall' });
-const stats = useAsync(() => engagementApi.recognitionStats());
-watch(tab, (t) => {
-  if (t === 'wall' && !wall.rows.value.length) void wall.load();
-});
 
 const events = computed(() =>
   feed.rows.value.filter((a) => a.category === 'EVENT' && a.eventStartsAt && new Date(a.eventEndsAt ?? a.eventStartsAt) >= new Date()).slice(0, 4),
@@ -85,7 +95,7 @@ async function removeRecognition(id: string) {
 
 <template>
   <div>
-    <AppPageHeader title="Company" description="News, events and recognition from across the organization.">
+    <AppPageHeader title="Company" description="News, celebration wishes, events and recognition from across the organization.">
       <template #actions>
         <AppButton variant="secondary" :icon="Lightbulb" to="/me/engagement/suggestions">Suggestions</AppButton>
         <AppButton v-if="auth.can('engagement.recognition.give') && me.data.value" :icon="PartyPopper" @click="recognizeOpen = true">Recognise someone</AppButton>
@@ -124,6 +134,20 @@ async function removeRecognition(id: string) {
             </AppCard>
           </template>
         </AppSplit>
+      </template>
+
+      <template v-else-if="tab === 'wishes'">
+        <AppSkeleton v-if="wishes.loading.value && !wishes.rows.value.length" :lines="5" />
+        <AppErrorState v-else-if="wishes.error.value" :error="wishes.error.value" @retry="wishes.load" />
+        <AppCard v-else-if="!wishes.rows.value.length">
+          <AppEmptyState :icon="PartyPopper" title="No wishes yet" description="Birthday, anniversary and festival greetings from HR appear here." />
+        </AppCard>
+        <div v-else class="space-y-4">
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <WishCard v-for="w in wishes.rows.value" :key="w.id" :wish="w" />
+          </div>
+          <AppPagination v-if="wishes.meta.value && wishes.meta.value.totalPages > 1" :meta="wishes.meta.value" @page="wishes.setPage" />
+        </div>
       </template>
 
       <div v-else-if="tab === 'wall'" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">

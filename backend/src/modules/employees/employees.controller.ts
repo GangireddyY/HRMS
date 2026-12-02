@@ -79,7 +79,7 @@ export class EmployeesController {
 
   @Patch('me')
   @RequirePermissions('self.profile.update')
-  @ApiOperation({ summary: 'Update own contact, address, emergency contact, marital status and blood group' })
+  @ApiOperation({ summary: 'Update own date of birth, gender, nationality, contact, address, emergency contact, marital status and blood group' })
   updateMe(@CurrentAuth() auth: AuthContext, @Body() dto: UpdateMyEmployeeDto) {
     return this.employees.updateMe(auth, dto);
   }

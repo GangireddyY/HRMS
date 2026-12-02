@@ -54,6 +54,7 @@ import {
   MessagesSquare,
   Network,
   Palette,
+  PartyPopper,
   Plane,
   Receipt,
   ReceiptText,
@@ -300,6 +301,7 @@ export const WORKSPACES: Workspace[] = [
         title: 'Engagement',
         items: [
           { label: 'Announcements', to: '/hr/engagement/announcements', icon: Megaphone, access: { permissions: ['engagement.announcement.manage'], feature: 'engagement' } },
+          { label: 'Celebrations', to: '/hr/engagement/celebrations', icon: PartyPopper, access: { permissions: ['engagement.announcement.manage'], feature: 'engagement' } },
           { label: 'Surveys', to: '/hr/engagement/surveys', icon: ClipboardList, access: { permissions: ['engagement.survey.manage'], feature: 'engagement' } },
           { label: 'Suggestions', to: '/hr/engagement/suggestions', icon: Lightbulb, access: { permissions: ['engagement.survey.manage'], feature: 'engagement' } },
         ],

@@ -55,7 +55,7 @@ import {
   PerformanceReview,
   PipCheckIn,
 } from './performance.models';
-import { Announcement, AnnouncementResponse, Recognition, RecognitionRecipient, Suggestion, Survey, SurveyParticipant, SurveyQuestionRecord, SurveyResponse } from './engagement.models';
+import { Announcement, AnnouncementResponse, CelebrationWish, CelebrationWishImage, Recognition, RecognitionRecipient, Suggestion, Survey, SurveyParticipant, SurveyQuestionRecord, SurveyResponse } from './engagement.models';
 import { GrievanceAttachment, GrievanceCase, GrievanceEvent, GrievanceNote } from './grievance.models';
 import { BenefitEnrollment, BenefitEnrollmentDependent, BenefitPlan, BenefitPlanOption } from './benefits.models';
 import { ComplianceFiling, ComplianceObligation, Policy, PolicyAcknowledgement, PolicyVersion } from './compliance.models';
@@ -248,6 +248,8 @@ export const ALL_MODELS = [
   SurveyResponse,
   Recognition,
   RecognitionRecipient,
+  CelebrationWish,
+  CelebrationWishImage,
   Suggestion,
   GrievanceCase,
   GrievanceNote,
@@ -408,6 +410,8 @@ export const TENANT_MODELS = [
   SurveyResponse,
   Recognition,
   RecognitionRecipient,
+  CelebrationWish,
+  CelebrationWishImage,
   Suggestion,
   GrievanceCase,
   GrievanceNote,

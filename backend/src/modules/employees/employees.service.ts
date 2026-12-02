@@ -254,6 +254,7 @@ export class EmployeesService {
   async updateMe(auth: AuthContext, dto: UpdateMyEmployeeDto) {
     const self = await this.scope.self(auth);
     if (!self) throw AppError.notFound('Employee record');
+    this.assertDates({ dateOfBirth: dto.dateOfBirth !== undefined ? dto.dateOfBirth : self.dateOfBirth, dateOfJoining: self.dateOfJoining });
     const before = self.get({ plain: true, clone: true }) as Record<string, unknown>;
     await this.db.transaction(async (transaction) => {
       await self.update({ ...dto, ...this.sealContact(self.id, dto), updatedById: auth.userId }, { transaction });

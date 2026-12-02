@@ -19,7 +19,7 @@ export const EMAIL_CATEGORIES = [
   { key: 'helpdesk', label: 'Helpdesk', description: 'Replies to your tickets, tickets assigned to you' },
   { key: 'travel', label: 'Travel', description: 'Travel requests to approve, decisions and bookings' },
   { key: 'assets', label: 'Assets', description: 'Assets handed to you, requests and returns' },
-  { key: 'engagement', label: 'Announcements & surveys', description: 'Company news, surveys, recognition' },
+  { key: 'engagement', label: 'Announcements & celebrations', description: 'Company news, surveys, recognition, birthday and festival wishes' },
   { key: 'billing', label: 'Billing', description: 'Invoices and payments for your organization (billing admins)' },
 ] as const;
 export type EmailCategory = (typeof EMAIL_CATEGORIES)[number]['key'];

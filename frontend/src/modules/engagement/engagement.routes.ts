@@ -6,6 +6,7 @@ const view = { permissions: ['engagement.view'], feature };
 /** HR operations (/hr): announcements, surveys and suggestions. */
 export const engagementHrRoutes: RouteRecordRaw[] = [
   { path: 'engagement/announcements', name: 'hr-announcements', component: () => import('./pages/AnnouncementsAdminPage.vue'), meta: { title: 'Announcements', access: { permissions: ['engagement.announcement.manage'], feature } } },
+  { path: 'engagement/celebrations', name: 'hr-celebrations', component: () => import('./pages/CelebrationsPage.vue'), meta: { title: 'Celebrations', access: { permissions: ['engagement.announcement.manage'], feature } } },
   { path: 'engagement/surveys', name: 'hr-surveys', component: () => import('./pages/SurveysAdminPage.vue'), meta: { title: 'Surveys', access: { permissions: ['engagement.survey.manage'], feature } } },
   { path: 'engagement/surveys/:id', name: 'hr-survey-results', component: () => import('./pages/SurveyResultsPage.vue'), meta: { title: 'Survey results', access: { permissions: ['engagement.survey.manage'], feature } } },
   { path: 'engagement/suggestions', name: 'hr-suggestions', component: () => import('./pages/SuggestionsInboxPage.vue'), meta: { title: 'Suggestions', access: { permissions: ['engagement.survey.manage'], feature } } },

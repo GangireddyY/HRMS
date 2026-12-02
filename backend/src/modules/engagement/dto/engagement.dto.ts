@@ -8,18 +8,22 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsISO8601,
   IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Length,
+  Max,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import {
   ANNOUNCEMENT_CATEGORIES,
   ANNOUNCEMENT_STATUSES,
+  FESTIVAL_CATALOG,
   MAX_RECOGNITION_RECIPIENTS,
   MAX_SURVEY_QUESTIONS,
   RECOGNITION_BADGES,
@@ -28,6 +32,10 @@ import {
   SUGGESTION_STATUSES,
   SURVEY_QUESTION_TYPES,
   SURVEY_STATUSES,
+  WISH_IMAGE_ALIGNS,
+  WISH_IMAGE_FITS,
+  WISH_IMAGE_SIZES,
+  WISH_KINDS,
   type AnnouncementCategory,
   type AnnouncementStatus,
   type RecognitionBadge,
@@ -36,6 +44,10 @@ import {
   type SuggestionStatus,
   type SurveyQuestionType,
   type SurveyStatus,
+  type WishImageAlign,
+  type WishImageFit,
+  type WishImageSize,
+  type WishKind,
 } from '../../../contracts';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { emptyToNull, optionalNullable, trim } from '../../../common/validation/transforms';
@@ -129,4 +141,35 @@ export class SuggestionQueryDto extends PaginationQueryDto {
 export class ReviewSuggestionDto {
   @ApiProperty({ enum: SUGGESTION_STATUSES }) @IsIn(SUGGESTION_STATUSES) status!: SuggestionStatus;
   @ApiPropertyOptional({ nullable: true }) @Transform(emptyToNull) @optionalNullable @IsString() @MaxLength(2000) response?: string | null;
+}
+
+const FESTIVAL_KEYS = FESTIVAL_CATALOG.map((f) => f.key);
+
+const WISH_IMAGE_SOURCES = ['NONE', 'PROFILE', 'UPLOAD'] as const;
+
+export class SendWishDto {
+  @ApiProperty({ enum: WISH_KINDS }) @IsIn(WISH_KINDS) kind!: WishKind;
+  @ApiPropertyOptional({ description: 'Required for BIRTHDAY / WORK_ANNIVERSARY' }) @IsOptional() @IsUUID('4') employeeId?: string;
+  @ApiPropertyOptional({ enum: FESTIVAL_KEYS, description: 'Required for FESTIVAL' }) @IsOptional() @IsIn(FESTIVAL_KEYS) festivalKey?: string;
+  @ApiPropertyOptional({ description: 'Defaults to a warm template' }) @IsOptional() @Transform(trim) @IsString() @Length(10, 1000) message?: string;
+  @ApiPropertyOptional({ description: 'Optional card icon emoji (overrides the default festival/occasion emoji)' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(16)
+  emoji?: string;
+  @ApiPropertyOptional({ enum: WISH_IMAGE_SOURCES, description: 'NONE, PROFILE (person photo), or UPLOAD (greeting image)' })
+  @IsOptional()
+  @IsIn(WISH_IMAGE_SOURCES)
+  imageSource?: (typeof WISH_IMAGE_SOURCES)[number];
+  @ApiPropertyOptional({ enum: WISH_IMAGE_FITS }) @IsOptional() @IsIn(WISH_IMAGE_FITS) imageFit?: WishImageFit;
+  @ApiPropertyOptional({ enum: WISH_IMAGE_ALIGNS }) @IsOptional() @IsIn(WISH_IMAGE_ALIGNS) imageAlign?: WishImageAlign;
+  @ApiPropertyOptional({ enum: WISH_IMAGE_SIZES }) @IsOptional() @IsIn(WISH_IMAGE_SIZES) imageSize?: WishImageSize;
+  @ApiPropertyOptional({ description: 'Zoom percent 100–250', minimum: 100, maximum: 250 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(100)
+  @Max(250)
+  imageZoom?: number;
 }

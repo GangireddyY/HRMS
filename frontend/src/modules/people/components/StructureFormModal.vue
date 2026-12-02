@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
+import { LocateFixed } from '@lucide/vue';
+import { currentPosition } from '@/core/native/native';
 import { structureApi, type StructureKind } from '@/modules/people/api/people.api';
 import type { CostCenter, Department, Designation, Grade, Location } from '@/modules/people/types';
 import { AppAlert, AppButton, AppInput, AppModal, AppSelect, AppSwitch, AppTextarea } from '@/shared/components';
 import { useFormErrors } from '@/shared/composables/use-form-errors';
+import { useFeedbackStore } from '@/shared/stores/feedback.store';
 import { COUNTRY_OPTIONS, timezoneOptions } from '@/shared/utils/options';
+import { placeFromCoords } from '@/shared/utils/reverse-geocode';
 
 type Row = Department | Designation | Location | Grade | CostCenter;
 
@@ -92,19 +96,37 @@ function body(): Record<string, unknown> {
     punchPhotoRequired: form.punchPhotoRequired,
   };
 }
+const feedback = useFeedbackStore();
 const locating = ref(false);
-function useMyPosition() {
-  if (!('geolocation' in navigator)) return;
+async function useMyPosition() {
   locating.value = true;
-  navigator.geolocation.getCurrentPosition(
-    (p) => {
-      form.latitude = Number(p.coords.latitude.toFixed(6));
-      form.longitude = Number(p.coords.longitude.toFixed(6));
-      locating.value = false;
-    },
-    () => (locating.value = false),
-    { timeout: 10_000, enableHighAccuracy: true },
-  );
+  try {
+    const pos = await currentPosition({ accurate: true });
+    if (pos.latitude == null || pos.longitude == null) {
+      feedback.warning('Could not read your position', 'Allow location access in the browser, then try again.');
+      return;
+    }
+    form.latitude = pos.latitude;
+    form.longitude = pos.longitude;
+    if (form.geofenceRadiusM === '' || form.geofenceRadiusM == null) form.geofenceRadiusM = 200;
+
+    const place = await placeFromCoords(pos.latitude, pos.longitude);
+    if (place) {
+      if (place.city) form.city = place.city;
+      if (place.state) form.state = place.state;
+      if (place.country) form.country = place.country;
+      if (place.timezone) form.timezone = place.timezone;
+      if (place.addressLine1 && !form.addressLine1.trim()) form.addressLine1 = place.addressLine1;
+      feedback.success(
+        'Position applied',
+        [place.city, place.state, place.country].filter(Boolean).join(', ') || `${pos.latitude}, ${pos.longitude}`,
+      );
+    } else {
+      feedback.success('Coordinates filled', `${pos.latitude}, ${pos.longitude}. City and region could not be looked up — enter them by hand.`);
+    }
+  } finally {
+    locating.value = false;
+  }
 }
 const canSave = computed(() => (props.kind === 'grades' ? form.name.trim().length >= 1 : form.name.trim().length >= 2) && (props.kind !== 'cost-centers' || !!form.code.trim()));
 
@@ -143,13 +165,18 @@ async function save() {
         </div>
         <fieldset class="rounded-xl border border-line p-4">
           <legend class="px-1 text-sm font-medium text-fg">Punch geofence</legend>
-          <p class="mb-3 text-xs text-fg-muted">Web punch-ins of people at this location must come from within the radius, except on approved work-from-home days. Leave the radius empty to allow punching from anywhere.</p>
+          <p class="mb-3 text-xs text-fg-muted">
+            Web punch-ins of people at this location must come from within the radius, except on approved work-from-home days. Leave the radius empty to allow punching from anywhere.
+            “Use my current position” also fills city, state, country and time zone from the map.
+          </p>
           <div class="grid gap-4 sm:grid-cols-3">
             <AppInput v-model="form.latitude" label="Latitude" type="number" :min="-90" :max="90" :step="0.000001" :error="fieldErrors.latitude" />
             <AppInput v-model="form.longitude" label="Longitude" type="number" :min="-180" :max="180" :step="0.000001" :error="fieldErrors.longitude" />
             <AppInput v-model="form.geofenceRadiusM" label="Radius" type="number" :min="25" :max="50000" suffix="m" :error="fieldErrors.geofenceRadiusM" />
           </div>
-          <AppButton class="mt-3" size="sm" variant="secondary" :loading="locating" @click="useMyPosition">Use my current position</AppButton>
+          <AppButton class="mt-3" type="button" size="sm" variant="secondary" :icon="LocateFixed" :loading="locating" @click="useMyPosition">
+            Use my current position
+          </AppButton>
         </fieldset>
         <fieldset class="space-y-3 rounded-xl border border-line p-4">
           <legend class="px-1 text-sm font-medium text-fg">Punch-in checks</legend>

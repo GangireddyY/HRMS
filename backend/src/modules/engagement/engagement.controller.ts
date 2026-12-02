@@ -1,7 +1,12 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
 import type { AuthContext } from '../../common/auth/auth-context';
-import { CurrentAuth, RequirePermissions } from '../../common/auth/decorators';
+import { CurrentAuth, Public, RequirePermissions } from '../../common/auth/decorators';
+import { AppError } from '../../common/errors/app-error';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import type { UploadedImage } from '../organizations/organization-logo.service';
 import { AnnouncementsService } from './announcements.service';
 import {
   AnnouncementDto,
@@ -10,6 +15,7 @@ import {
   RecognitionQueryDto,
   ReviewSuggestionDto,
   RsvpDto,
+  SendWishDto,
   SuggestionDto,
   SuggestionQueryDto,
   SurveyAnswersDto,
@@ -20,6 +26,9 @@ import {
 } from './dto/engagement.dto';
 import { RecognitionService } from './recognition.service';
 import { SurveysService } from './surveys.service';
+import { WISH_IMAGE_UPLOAD_LIMIT_BYTES, WishesService } from './wishes.service';
+
+const WISH_UPLOAD = FileInterceptor('file', { limits: { fileSize: WISH_IMAGE_UPLOAD_LIMIT_BYTES, files: 1, fields: 10 } });
 
 const UUID = new ParseUUIDPipe();
 
@@ -31,6 +40,7 @@ export class EngagementController {
     private readonly announcements: AnnouncementsService,
     private readonly surveys: SurveysService,
     private readonly recognition: RecognitionService,
+    private readonly wishes: WishesService,
   ) {}
 
   // ---- Announcements & events ------------------------------------------------------------------
@@ -208,5 +218,77 @@ export class EngagementController {
   @RequirePermissions('engagement.survey.manage')
   review(@CurrentAuth() auth: AuthContext, @Param('id', UUID) id: string, @Body() dto: ReviewSuggestionDto) {
     return this.recognition.review(auth, id, dto);
+  }
+
+  // ---- Celebrations & wishes -------------------------------------------------------------------
+
+  @Get('wishes/occasions')
+  @RequirePermissions('engagement.announcement.manage')
+  @ApiOperation({ summary: 'Upcoming birthdays, work anniversaries and festivals HR can wish' })
+  wishOccasions(@CurrentAuth() auth: AuthContext) {
+    return this.wishes.occasions(auth);
+  }
+
+  @Get('wishes')
+  @RequirePermissions('engagement.view')
+  @ApiOperation({ summary: 'Recent celebration wishes on the company feed' })
+  wishFeed(@CurrentAuth() auth: AuthContext, @Query() query: PaginationQueryDto) {
+    return this.wishes.feed(auth, query);
+  }
+
+  @Get('wishes/mine')
+  @RequirePermissions('engagement.view')
+  @ApiOperation({ summary: 'Wishes for the signed-in person today (banner)' })
+  myWishes(@CurrentAuth() auth: AuthContext) {
+    return this.wishes.mine(auth);
+  }
+
+  @Post('wishes')
+  @RequirePermissions('engagement.announcement.manage')
+  @UseInterceptors(WISH_UPLOAD)
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string' },
+        employeeId: { type: 'string' },
+        festivalKey: { type: 'string' },
+        message: { type: 'string' },
+        emoji: { type: 'string' },
+        imageSource: { type: 'string', enum: ['NONE', 'PROFILE', 'UPLOAD'] },
+        file: { type: 'string', format: 'binary' },
+      },
+    },
+  })
+  @ApiOperation({ summary: 'Send a birthday, anniversary or festival wish (optional PNG/JPG/WebP image or profile photo)' })
+  sendWish(@CurrentAuth() auth: AuthContext, @Body() dto: SendWishDto, @UploadedFile() file?: UploadedImage) {
+    return this.wishes.send(auth, dto, file);
+  }
+
+  @Get('wishes/:id/image')
+  @Public()
+  @ApiOperation({ summary: 'Greeting image for a wish card (needs the `v` from the image URL)' })
+  async wishImage(
+    @Param('id', UUID) id: string,
+    @Query('v') version: string | undefined,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const image = await this.wishes.findImage(id, version);
+    if (!image) throw AppError.notFound('Image');
+    const etag = `"${image.checksum}"`;
+    res.set({
+      ETag: etag,
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'Content-Security-Policy': "default-src 'none'",
+      'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    });
+    if (req.headers['if-none-match'] === etag) {
+      res.status(304).end();
+      return;
+    }
+    res.type(image.contentType).send(image.data);
   }
 }

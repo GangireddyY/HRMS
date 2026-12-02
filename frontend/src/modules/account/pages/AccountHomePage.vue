@@ -7,6 +7,7 @@ import { attendanceApi } from '@/modules/attendance/api/attendance.api';
 import { useAssistantStore } from '@/modules/assistant/assistant.store';
 import { complianceApi } from '@/modules/compliance/api/compliance.api';
 import { engagementApi } from '@/modules/engagement/api/engagement.api';
+import { wishTitleText } from '@/modules/engagement/wish-display';
 import { canApproveAnything, daysUntil, loadApprovals, localToday } from '@/modules/insights/approvals';
 import LeaveSummaryCard from '@/modules/leave/components/LeaveSummaryCard.vue';
 import { leaveApi } from '@/modules/leave/api/leave.api';
@@ -33,6 +34,7 @@ const can = {
   // Anyone in an organization may be a named approver on an approval chain.
   approvals: canApproveAnything(auth) || !!auth.organization,
   holidays: auth.hasFeature('attendance') && !!auth.organization,
+  wishes: auth.can('engagement.view') && auth.hasFeature('engagement'),
 };
 
 const notifications = useAsync(() => notificationsApi.list({ page: 1, pageSize: 6 }));
@@ -45,6 +47,7 @@ const payslips = useAsync(() => payrollApi.myPayslips(), { immediate: can.paysli
 const onboarding = useAsync(() => onboardingApi.mine(), { immediate: can.onboarding });
 const approvals = useAsync(() => loadApprovals(auth), { immediate: can.approvals });
 const year = Number(localToday().slice(0, 4));
+const myWishes = useAsync(() => engagementApi.myWishes(), { immediate: can.wishes });
 const holidays = useAsync(async () => {
   const [a, b] = await Promise.all([attendanceApi.holidays(year), attendanceApi.holidays(year + 1)]);
   return [...a, ...b].filter((h) => h.date >= localToday()).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 4);
@@ -117,6 +120,26 @@ const workspaces = computed(() => accessibleWorkspaces(subject.value).filter((w)
         </div>
       </template>
     </AppHero>
+
+    <div
+      v-if="can.wishes && myWishes.data.value?.wishes.length"
+      class="overflow-hidden rounded-xl bg-gradient-to-r from-amber-500/20 via-rose-400/15 to-violet-500/15 p-4 ring-1 ring-line/60"
+    >
+      <div class="flex flex-wrap items-start gap-3">
+        <img
+          v-if="myWishes.data.value.wishes[0]!.imageUrl"
+          :src="myWishes.data.value.wishes[0]!.imageUrl"
+          alt=""
+          class="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-line/50"
+        />
+        <span v-else class="text-3xl" aria-hidden="true">{{ myWishes.data.value.wishes[0]!.emoji }}</span>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold text-fg">{{ wishTitleText(myWishes.data.value.wishes[0]!.title, myWishes.data.value.wishes[0]!.emoji) }}</p>
+          <p class="mt-0.5 text-sm text-fg-muted">{{ myWishes.data.value.wishes[0]!.message }}</p>
+          <AppButton class="mt-2" size="sm" variant="secondary" to="/me/engagement?tab=wishes">See all wishes</AppButton>
+        </div>
+      </div>
+    </div>
 
     <AppQuickActions v-if="actions.length" :actions="actions" :columns="4" />
 

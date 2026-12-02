@@ -192,7 +192,19 @@ export class UpdateEmployeeDto extends PartialType(OmitType(CreateEmployeeDto, [
 
 /** Fields an employee may change on their own record (self.profile.update). */
 export class UpdateMyEmployeeDto extends PartialType(
-  PickType(CreateEmployeeDto, ['personalEmail', 'phone', 'address', 'permanentAddress', 'emergencyContactName', 'emergencyContactPhone', 'maritalStatus', 'bloodGroup'] as const),
+  PickType(CreateEmployeeDto, [
+    'dateOfBirth',
+    'gender',
+    'nationality',
+    'personalEmail',
+    'phone',
+    'address',
+    'permanentAddress',
+    'emergencyContactName',
+    'emergencyContactPhone',
+    'maritalStatus',
+    'bloodGroup',
+  ] as const),
 ) {}
 
 export class CreateFromMembersDto {

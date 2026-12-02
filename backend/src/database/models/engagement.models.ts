@@ -9,6 +9,10 @@ import type {
   SuggestionStatus,
   SurveyQuestionType,
   SurveyStatus,
+  WishImageAlign,
+  WishImageFit,
+  WishImageSize,
+  WishKind,
 } from '../../contracts';
 import { Employee } from './people.models';
 
@@ -136,6 +140,49 @@ export class RecognitionRecipient extends Model<InferAttributes<RecognitionRecip
   @ForeignKey(() => Employee) @Column(DataType.UUID) employeeId: string;
 
   @BelongsTo(() => Employee, 'employeeId') employee?: NonAttribute<Employee>;
+}
+
+export type WishImageSource = 'NONE' | 'PROFILE' | 'UPLOAD';
+
+/** A birthday, work-anniversary or festival greeting posted to the company. */
+@Table({ tableName: 'celebration_wishes', underscored: true, updatedAt: false })
+export class CelebrationWish extends Model<InferAttributes<CelebrationWish>, InferCreationAttributes<CelebrationWish>> {
+  @PrimaryKey @Default(DataType.UUIDV4) @Column(DataType.UUID)
+  id: CreationOptional<string>;
+
+  @AllowNull(false) @Column(DataType.UUID) organizationId: string;
+  @Column(DataType.STRING(20)) kind: WishKind;
+  @Column(DataType.STRING(40)) festivalKey: CreationOptional<string | null>;
+  @ForeignKey(() => Employee) @Column(DataType.UUID) employeeId: CreationOptional<string | null>;
+  @Column(DataType.STRING(200)) title: string;
+  @Column(DataType.STRING(1000)) message: string;
+  @Column(DataType.DATEONLY) occasionDate: string;
+  /** NONE | PROFILE (person's avatar) | UPLOAD (custom greeting image). */
+  @Default('NONE') @Column(DataType.STRING(12)) imageSource: CreationOptional<WishImageSource>;
+  /** Versioned API-relative URL when imageSource is PROFILE or UPLOAD. */
+  @Column(DataType.STRING(200)) imageUrl: CreationOptional<string | null>;
+  @Default('COVER') @Column(DataType.STRING(12)) imageFit: CreationOptional<WishImageFit>;
+  @Default('CENTER') @Column(DataType.STRING(12)) imageAlign: CreationOptional<WishImageAlign>;
+  @Default('MD') @Column(DataType.STRING(4)) imageSize: CreationOptional<WishImageSize>;
+  /** 100–250 percent zoom inside the frame. */
+  @Default(100) @Column(DataType.SMALLINT) imageZoom: CreationOptional<number>;
+  @Column(DataType.UUID) createdById: CreationOptional<string | null>;
+  @CreatedAt createdAt: CreationOptional<Date>;
+
+  @BelongsTo(() => Employee, 'employeeId') employee?: NonAttribute<Employee | null>;
+}
+
+/** Uploaded greeting graphic for a celebration wish (WebP, re-encoded from PNG/JPG/WebP). */
+@Table({ tableName: 'celebration_wish_images', underscored: true, updatedAt: false })
+export class CelebrationWishImage extends Model<InferAttributes<CelebrationWishImage>, InferCreationAttributes<CelebrationWishImage>> {
+  @PrimaryKey @ForeignKey(() => CelebrationWish) @Column(DataType.UUID)
+  wishId: string;
+
+  @Column(DataType.STRING(50)) contentType: string;
+  @Column(DataType.BLOB) data: Buffer;
+  @Column(DataType.INTEGER) byteSize: number;
+  @Column(DataType.CHAR(64)) checksum: string;
+  @CreatedAt createdAt: CreationOptional<Date>;
 }
 
 @Table({ tableName: 'suggestions', underscored: true })

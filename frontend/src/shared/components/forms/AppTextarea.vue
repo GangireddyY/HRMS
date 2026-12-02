@@ -15,6 +15,8 @@ const props = withDefaults(
     id?: string;
     /** Grow with the content up to this many rows. */
     maxRows?: number;
+    /** Borderless field for use inside a custom composer chrome. */
+    flush?: boolean;
   }>(),
   { rows: 3, maxRows: 10 },
 );
@@ -34,6 +36,29 @@ function resize() {
 
 watch(model, () => void nextTick(resize));
 onMounted(resize);
+
+/** Insert text at the caret (or append). Used by emoji pickers and similar. */
+function insertText(text: string) {
+  const area = el.value;
+  const current = model.value ?? '';
+  if (!area) {
+    model.value = current + text;
+    return;
+  }
+  const start = area.selectionStart ?? current.length;
+  const end = area.selectionEnd ?? current.length;
+  const next = current.slice(0, start) + text + current.slice(end);
+  const max = props.maxlength;
+  model.value = max != null ? next.slice(0, max) : next;
+  void nextTick(() => {
+    const pos = Math.min(start + text.length, model.value?.length ?? 0);
+    area.focus();
+    area.setSelectionRange(pos, pos);
+    resize();
+  });
+}
+
+defineExpose({ insertText, focus: () => el.value?.focus() });
 </script>
 
 <template>
@@ -51,7 +76,14 @@ onMounted(resize);
           :disabled="disabled"
           :aria-invalid="invalid || undefined"
           :aria-describedby="describedby"
-          :class="['input-base resize-none leading-relaxed', maxlength && 'pb-6', invalid && 'input-invalid']"
+          :class="[
+            'resize-none leading-relaxed',
+            flush
+              ? 'block w-full border-0 bg-transparent px-3 py-3 text-sm text-fg shadow-none outline-none placeholder:text-fg-subtle focus:ring-0'
+              : 'input-base',
+            maxlength && 'pb-6',
+            !flush && invalid && 'input-invalid',
+          ]"
           @input="model = ($event.target as HTMLTextAreaElement).value"
         />
         <span
